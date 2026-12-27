@@ -30,6 +30,7 @@ Loader {
         Audio,
         Subtitles,
         Playlist,
+        Discord,
         Mouse,
         Shortcuts,
         Database,
@@ -147,6 +148,15 @@ Loader {
                             root.activePage = SettingsWindow.Page.Playlist
                             settingsWindow.pageStack.removePage(1)
                             settingsWindow.pageStack.push(`${settingsWindow.settingsPath}/PlaylistPage.qml`)
+                        }
+                    },
+                    Kirigami.Action {
+                        text: KI18n.i18nc("@action", "Discord")
+                        icon.name: "internet-services"
+                        onTriggered: {
+                            root.activePage = SettingsWindow.Page.Discord
+                            settingsWindow.pageStack.removePage(1)
+                            settingsWindow.pageStack.push(`${settingsWindow.settingsPath}/DiscordPage.qml`)
                         }
                     },
                     Kirigami.Action {

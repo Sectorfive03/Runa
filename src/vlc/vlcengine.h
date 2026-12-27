@@ -117,6 +117,7 @@ Q_SIGNALS:
 private:
     static void onVlcEvent(const libvlc_event_t *event, void *data);
     void processEvent(int type);
+    static void onVlcLog(void *data, int level, const libvlc_log_t *context, const char *format, va_list args);
 
     static void *onVideoLock(void *opaque, void **planes);
     static void onVideoUnlock(void *opaque, void *picture, void *const *planes);

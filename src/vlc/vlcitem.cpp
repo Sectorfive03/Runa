@@ -16,6 +16,7 @@
 #include <QOpenGLFunctions>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLVertexArrayObject>
+#include <QQuickWindow>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -38,12 +39,8 @@
 #include "tracksmodel.h"
 #include "videosettings.h"
 #include "vlcengine.h"
+#include "wintaskbar.h"
 #include "worker.h"
-
-#if HAVE_DBUS
-#include <QDBusConnection>
-#include <QDBusMessage>
-#endif
 
 using namespace Qt::StringLiterals;
 
@@ -340,6 +337,26 @@ VlcItem::VlcItem(QQuickItem *parent)
         } else {
             resetTimePosition();
         }
+    });
+
+    // Taskbar thumbnail buttons and taskbar progress.
+    auto *taskbar = WindowsTaskbar::instance();
+    connect(taskbar, &WindowsTaskbar::previousClicked, this, &VlcItem::playPrevious);
+    connect(taskbar, &WindowsTaskbar::nextClicked, this, &VlcItem::playNext);
+    connect(taskbar, &WindowsTaskbar::playPauseClicked, this, [this]() {
+        if (playbackState() == PlaybackState::Stopped) {
+            return;
+        }
+        setPause(!pause());
+    });
+    connect(GeneralSettings::self(), &GeneralSettings::ShowTaskbarProgressChanged, this, [this]() {
+        updateTaskbarPlaybackProgress();
+    });
+    connect(this, &VlcItem::playbackStateChanged, this, [this]() {
+        updateTaskbarPlaybackProgress();
+    });
+    connect(this, &QQuickItem::windowChanged, this, [this]() {
+        updateTaskbarPlaybackProgress();
     });
 
     setIsReady(true);
@@ -752,32 +769,20 @@ void VlcItem::onChapterChanged()
 
 void VlcItem::updateTaskbarPlaybackProgress()
 {
-#if HAVE_DBUS
-    if (!GeneralSettings::showTaskbarProgress()) {
-        return;
-    }
-    if (duration() <= 0) {
-        return;
-    }
-
-    const double currentPosition = position();
-    const double currentDuration = duration();
+    auto *taskbar = WindowsTaskbar::instance();
     const auto state = playbackState();
+    const bool active = state == PlaybackState::Playing || state == PlaybackState::Paused;
+    const bool showProgress = GeneralSettings::showTaskbarProgress() && active && duration() > 0.0;
 
-    QThreadPool::globalInstance()->start([currentPosition, currentDuration, state]() {
-        static QList<PlaybackState> activeStates = {PlaybackState::Playing, PlaybackState::Paused};
-        const bool isProgressVisible = activeStates.contains(state);
+    if (showProgress) {
+        taskbar->setProgress(window(), position() / duration(), state == PlaybackState::Paused);
+    } else {
+        taskbar->clearProgress(window());
+    }
 
-        QVariantMap map;
-        map.insert(u"progress-visible"_s, isProgressVisible);
-        map.insert(u"progress"_s, currentPosition / currentDuration);
-
-        QDBusMessage msg = QDBusMessage::createSignal(u"/win/sectorfive/runaplayer"_s, u"com.canonical.Unity.LauncherEntry"_s, u"Update"_s);
-        msg << u"application://win.sectorfive.runaplayer.desktop"_s << map;
-
-        QDBusConnection::sessionBus().send(msg);
-    });
-#endif
+    // The previous / play-pause / next buttons are available in the taskbar
+    // thumbnail preview whenever the player has a window.
+    taskbar->ensureThumbnailButtons(window(), state == PlaybackState::Playing);
 }
 
 void VlcItem::saveTimePosition()

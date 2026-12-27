@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDataStream>
 #include <QDir>
 #include <QFile>
 #include <QIcon>
@@ -22,6 +23,16 @@
 #include <QSurfaceFormat>
 
 #ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <objbase.h>
+#include <shobjidl.h>
+#include <windows.h>
+
 #include <QProcess>
 #include <QProcessEnvironment>
 #endif
@@ -34,6 +45,7 @@
 #include <KDSingleApplication>
 
 #include "application.h"
+#include "commandlineoptions.h"
 #include "generalsettings.h"
 #include "thumbnailimageprovider.h"
 
@@ -178,6 +190,10 @@ int main(int argc, char *argv[])
     QApplication qApplication(argc, argv);
 
 #ifdef Q_OS_WIN
+    // Give the process a stable AppUserModelID so Windows groups all Runa
+    // windows under one taskbar button with Runa's icon and jump list.
+    SetCurrentProcessExplicitAppUserModelID(L"win.sectorfive.runaplayer");
+
     // Make bundled tools (yt-dlp) and libraries discoverable when the
     // application is started from Explorer or another working directory.
     const QString appDir = QCoreApplication::applicationDirPath();
@@ -225,31 +241,32 @@ int main(int argc, char *argv[])
     KDSingleApplication kdsApp;
     if (kdsApp.isPrimaryInstance()) {
         QObject::connect(&kdsApp, &KDSingleApplication::messageReceived, &qApplication, [=](const QByteArray &message) {
-            QString file;
-            QString token;
-
             QByteArray byteArray{message};
             QDataStream dataStream(&byteArray, QIODevice::ReadOnly);
-            dataStream >> file >> token;
-
-            application->handleSecondayInstanceMessage(file.toUtf8(), token);
+            QStringList urls;
+            dataStream >> urls;
+            application->handleSecondayInstanceMessage(urls);
         });
-    } else {
-        if (GeneralSettings::useSingleInstance()) {
-            QCommandLineParser clParser;
-            clParser.process(qApplication);
-            if (!clParser.positionalArguments().isEmpty()) {
-                const QString file = clParser.positionalArguments().constFirst();
-                const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN");
-
-                QByteArray byteArray;
-                QDataStream dataStream(&byteArray, QIODevice::WriteOnly);
-                dataStream << file << token;
-
-                kdsApp.sendMessage(byteArray);
-            }
-            exit(EXIT_SUCCESS);
+    } else if (GeneralSettings::useSingleInstance()) {
+        // Hand every file or URL from the command line to the running
+        // instance and exit. Passing them as URL strings keeps remote
+        // streams and files that are not on this machine's disk intact.
+        QStringList urls;
+        const auto startupUrls = CommandLineOptions::instance().startupUrls();
+        for (const QUrl &url : startupUrls) {
+            urls.append(url.toString());
         }
+
+        QByteArray byteArray;
+        QDataStream dataStream(&byteArray, QIODevice::WriteOnly);
+        dataStream << urls;
+
+#ifdef Q_OS_WIN
+        // Let the running instance bring its window to the foreground.
+        AllowSetForegroundWindow(ASFW_ANY);
+#endif
+        kdsApp.sendMessage(byteArray);
+        return EXIT_SUCCESS;
     }
 
     QQmlApplicationEngine engine(&qApplication);

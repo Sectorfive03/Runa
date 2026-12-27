@@ -22,14 +22,12 @@ public:
 Q_SIGNALS:
     void thumbnailSuccess(const QString &path, const QImage &image);
     void thumbnailFail();
-    void mprisThumbnailSuccess(const QImage &image);
     void subtitlesFound(QStringList subs);
 
 public Q_SLOTS:
     void makePlaylistThumbnail(const QString &path, int width);
     QImage frameToImage(const QString &path, int width);
     void savePositionToDB(const QString &md5Hash, const QString &path, double position);
-    void mprisThumbnail(const QString &path, int width);
     void findRecursiveSubtitles(const QUrl &playingUrl);
 
 private:

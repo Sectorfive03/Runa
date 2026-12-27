@@ -14,6 +14,7 @@
 
 #include <memory>
 
+class QQuickWindow;
 class SeekableRangesModel;
 class ChaptersModel;
 class TracksModel;
@@ -243,10 +244,9 @@ Q_SIGNALS:
     void abLoopChanged();
     void deinterlacedChanged();
 
-    // signals used for mpris
+    // Used by the taskbar thumbnail buttons and the global playback actions.
     void playNext();
     void playPrevious();
-    void openUri(const QString &uri);
 
 private:
     friend class VlcRenderer;

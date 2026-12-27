@@ -28,6 +28,3 @@ ecm_install_icons(
     DESTINATION ${KDE_INSTALL_ICONDIR}
     THEME hicolor
 )
-
-install(FILES win.sectorfive.runaplayer.desktop DESTINATION ${KDE_INSTALL_APPDIR})
-install(FILES win.sectorfive.runaplayer.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})

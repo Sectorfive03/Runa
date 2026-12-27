@@ -6,6 +6,16 @@
 
 #include "application.h"
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 #include <QAbstractItemModel>
 #include <QApplication>
 #include <QCommandLineParser>
@@ -265,15 +275,19 @@ void Application::addUrl(const QString &value)
     m_urls.append(QUrl::fromUserInput(value, QDir::currentPath()));
 }
 
-void Application::handleSecondayInstanceMessage(const QByteArray &message, const QString &activationToken)
+void Application::handleSecondayInstanceMessage(const QStringList &urls)
 {
-    auto msgString = QString::fromStdString(message.data());
-    QFileInfo fileInfo{msgString};
-    if (fileInfo.exists() && fileInfo.isFile()) {
-        Q_EMIT openUrl(QUrl::fromUserInput(msgString));
-        qputenv("XDG_ACTIVATION_TOKEN", activationToken.toUtf8());
-        raiseWindow();
+    // Forward every file or URL that was passed to the second instance, not
+    // just existing local files. URLs are resolved against the working
+    // directory of this (the primary) instance.
+    for (const QString &value : urls) {
+        const QUrl url = QUrl::fromUserInput(value, QDir::currentPath());
+        if (url.isEmpty() || !url.isValid()) {
+            continue;
+        }
+        Q_EMIT openUrl(url);
     }
+    raiseWindow();
 }
 
 QStringList Application::availableGuiStyles()
@@ -312,16 +326,39 @@ int Application::qtMajorVersion()
 
 void Application::raiseWindow()
 {
+    if (!m_qmlEngine || m_qmlEngine->rootObjects().isEmpty()) {
+        return;
+    }
     QObject *rootObject = m_qmlEngine->rootObjects().constFirst();
     if (rootObject == nullptr) {
         return;
     }
 
-    QWindow *window = qobject_cast<QWindow *>(rootObject);
-    if (window != nullptr) {
-        KWindowSystem::updateStartupId(window);
-        KWindowSystem::activateWindow(window);
+    auto *window = qobject_cast<QWindow *>(rootObject);
+    if (!window) {
+        return;
     }
+
+    KWindowSystem::updateStartupId(window);
+    KWindowSystem::activateWindow(window);
+
+#ifdef Q_OS_WIN
+    // Qt's activateWindow only requests the activation; Windows allows a
+    // process to take the foreground only when it owns it or was handed
+    // permission (AllowSetForegroundWindow in the second instance). Restore
+    // a minimized window first so the click lands on the visible player.
+    HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    if (hwnd) {
+        if (window->visibility() == QWindow::Minimized || IsIconic(hwnd)) {
+            ShowWindow(hwnd, SW_RESTORE);
+        } else {
+            ShowWindow(hwnd, SW_SHOW);
+        }
+        window->raise();
+        window->requestActivate();
+        SetForegroundWindow(hwnd);
+    }
+#endif
 }
 
 #include "moc_application.cpp"

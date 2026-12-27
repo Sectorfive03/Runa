@@ -109,27 +109,27 @@ SettingsBasePage {
             ComboBox {
                 id: hwDecodingComboBox
 
-                textRole: "key"
-                model: ListModel {
-                    id: hwDecModel
-                    ListElement { key: "disabled"; }
-                    ListElement { key: "auto"; }
-                    ListElement { key: "vaapi"; }
-                    ListElement { key: "vdpau"; }
-                    ListElement { key: "d3d11va"; }
-                    ListElement { key: "videotoolbox"; }
-                }
+                textRole: "label"
+                model: [
+                    { key: "disabled", label: KI18n.i18nc("@item:inlistbox hardware decoding", "Disabled") },
+                    { key: "auto", label: KI18n.i18nc("@item:inlistbox hardware decoding", "Automatic") },
+                    { key: "d3d11va", label: KI18n.i18nc("@item:inlistbox hardware decoding", "Direct3D 11 (D3D11VA)") },
+                    { key: "dxva2", label: KI18n.i18nc("@item:inlistbox hardware decoding", "DirectX Video Acceleration (DXVA2)") },
+                ]
 
                 onActivated: function(index) {
-                    PlaybackSettings.hWDecoding = model.get(index).key === "disabled"
-                            ? "no"
-                            : model.get(index).key
+                    PlaybackSettings.hWDecoding = model[index].key
                     PlaybackSettings.save()
                 }
 
                 Component.onCompleted: {
-                    for (let i = 0; i < hwDecModel.count; ++i) {
-                        if (hwDecModel.get(i).key === PlaybackSettings.hWDecoding) {
+                    // Older builds stored "no" for disabled; accept both.
+                    let key = PlaybackSettings.hWDecoding
+                    if (key === "no") {
+                        key = "disabled"
+                    }
+                    for (let i = 0; i < model.length; ++i) {
+                        if (model[i].key === key) {
                             currentIndex = i
                             break
                         }
@@ -143,12 +143,12 @@ SettingsBasePage {
                 toolTipText: KI18n.i18nc("@info:tooltip hardware decoding setting",
                                    "Specify the hardware video decoding API that should be used if possible. " +
                                    "Whether hardware decoding is actually done depends on the video codec. " +
-                                   "If hardware decoding is not possible, VLC will fall back on software decoding.<br><br>" +
-                                   "<ul><li><strong>auto</strong> tries to automatically enable hardware decoding using the first available method.</li>" +
-                                   "<li><strong>vaapi</strong> works with Intel and AMD GPUs on Linux.</li>" +
-                                   "<li><strong>vdpau</strong> works with Nvidia GPUs on X11.</li>" +
-                                   "<li><strong>d3d11va</strong> works on Windows.</li>" +
-                                   "<li><strong>videotoolbox</strong> works on macOS.</li>" +
+                                   "If hardware decoding is not possible, VLC falls back to software decoding.<br><br>" +
+                                   "<ul><li><strong>Automatic</strong> uses Direct3D 11 video decoding when the GPU and codec support it, " +
+                                   "then DXVA2 and finally software decoding.</li>" +
+                                   "<li><strong>Direct3D 11 (D3D11VA)</strong> is the modern Windows hardware decoder and works with " +
+                                   "NVIDIA, AMD and Intel GPUs.</li>" +
+                                   "<li><strong>DXVA2</strong> is the older DirectX 9 hardware decoder.</li>" +
                                    "</ul>" +
                                    "<br><br>" +
                                    "The change is applied the next time a file is opened.")

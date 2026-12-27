@@ -9,6 +9,7 @@
 
 #include <QObject>
 #include <QQmlPropertyMap>
+#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
 #include <KAboutData>
@@ -72,7 +73,7 @@ public:
 
     static QString version();
 
-    void handleSecondayInstanceMessage(const QByteArray &message, const QString &activationToken);
+    void handleSecondayInstanceMessage(const QStringList &urls);
 
     QQmlApplicationEngine *qmlEngine() const;
     void setQmlEngine(QQmlApplicationEngine *_qmlEngine);

@@ -10,6 +10,10 @@ cmake_minimum_required(VERSION 3.16...3.30)
 # Built against libvlc/VLC 3.0.x (minimum 3.0.16)
 project(runaplayer VERSION 1.0.0 LANGUAGES CXX)
 
+if (NOT WIN32)
+    message(FATAL_ERROR "RunaPlayer targets Windows only. Build it with MSYS2 UCRT64 (see README.md).")
+endif ()
+
 set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/src)
 set(QML_IMPORT_PATH ${QT_QML_OUTPUT_DIRECTORY} CACHE PATH "Extra QML import paths")
 
@@ -17,8 +21,6 @@ set(QT_MIN_VERSION 6.9.0)
 set(KF6_MIN_VERSION 6.24.0)
 
 include(FeatureSummary)
-
-set(DBUS_PLATFORMS Linux FreeBSD GNU/kFreeBSD NetBSD OpenBSD)
 
 # -------------------------------
 # -- ECM
@@ -66,6 +68,9 @@ set_package_properties(Qt6Core5Compat PROPERTIES TYPE REQUIRED)
 find_package(Qt6Gui ${QT_MIN_VERSION})
 set_package_properties(Qt6Gui PROPERTIES TYPE REQUIRED)
 
+find_package(Qt6Network ${QT_MIN_VERSION})
+set_package_properties(Qt6Network PROPERTIES TYPE REQUIRED)
+
 find_package(Qt6Qml ${QT_MIN_VERSION})
 set_package_properties(Qt6Qml PROPERTIES TYPE REQUIRED)
 
@@ -80,13 +85,6 @@ set_package_properties(Qt6Sql PROPERTIES TYPE REQUIRED)
 
 find_package(Qt6ShaderTools ${QT_MIN_VERSION})
 set_package_properties(Qt6ShaderTools PROPERTIES TYPE REQUIRED)
-
-set(HAVE_DBUS FALSE)
-if (CMAKE_SYSTEM_NAME IN_LIST DBUS_PLATFORMS)
-    find_package(Qt6DBus ${QT_MIN_VERSION})
-    set_package_properties(Qt6DBus PROPERTIES TYPE REQUIRED)
-    set(HAVE_DBUS TRUE)
-endif ()
 
 # -------------------------------
 #
@@ -161,7 +159,7 @@ set_package_properties(KDSingleApplication-qt6 PROPERTIES TYPE REQUIRED
 find_package(FFmpeg)
 set_package_properties(FFmpeg PROPERTIES TYPE REQUIRED
     URL "https://ffmpeg.org"
-    DESCRIPTION "needed for playlist and mpris thumbnails")
+    DESCRIPTION "needed for playlist thumbnails")
 
 # -------------------------------
 # -- Ytdlp
@@ -173,11 +171,6 @@ set_package_properties(Ytdlp PROPERTIES TYPE RUNTIME
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
 
-configure_file(
-   ${CMAKE_CURRENT_SOURCE_DIR}/config-runaplayer.h.cmake
-   ${CMAKE_CURRENT_BINARY_DIR}/src/config-runaplayer.h
-)
-
 ki18n_install(po)
 
 add_subdirectory(data)
@@ -186,7 +179,6 @@ add_subdirectory(src)
 # -------------------------------
 # -- Packaging metadata
 # -------------------------------
-# The source project keeps the RunaPlayer name; the Linux package is "Runa".
 set(CPACK_PACKAGE_NAME "Runa")
 set(CPACK_PACKAGE_VENDOR "Sectorfive")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Media player built with Qt/QML and libvlc")

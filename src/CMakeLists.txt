@@ -22,8 +22,12 @@ endif ()
 target_sources(runaplayer
     PRIVATE
     application.h application.cpp
+    discordipc.h discordipc.cpp
+    discordpresence.h discordpresence.cpp
+    metadatalookup.h metadatalookup.cpp
     lockmanager.h lockmanager.cpp
     main.cpp
+    wintaskbar.h wintaskbar.cpp
     models/actionsmodel.h models/actionsmodel.cpp
     models/chaptersmodel.h models/chaptersmodel.cpp
     models/fontsmodel.h models/fontsmodel.cpp
@@ -34,7 +38,6 @@ target_sources(runaplayer
     vlc/vlcengine.h vlc/vlcengine.cpp
     vlc/vlcitem.h vlc/vlcitem.cpp
     vlc/seekablerangesmodel.h vlc/seekablerangesmodel.cpp
-    mprisitem.h mprisitem.cpp
     thumbnailimageprovider.h thumbnailimageprovider.cpp
     worker.h worker.cpp
     ${ICONS_SRCS}
@@ -81,14 +84,6 @@ qt6_add_shaders(runaplayer
     FILES
         shader/colorfill.frag
 )
-
-if (CMAKE_SYSTEM_NAME IN_LIST DBUS_PLATFORMS)
-    qt_add_dbus_interface(runaplayer_screensaver_inhibit_SRCS ../org.freedesktop.ScreenSaver.xml screensaverdbusinterface)
-    target_sources(runaplayer
-        PRIVATE
-        ${runaplayer_screensaver_inhibit_SRCS}
-    )
-endif()
 
 add_subdirectory(Database)
 add_subdirectory(Playlist)
@@ -156,8 +151,6 @@ target_include_directories(runaplayer
     PRIVATE
         models
         vlc
-        # generated config-runaplayer.h (HAVE_DBUS)
-        ${CMAKE_CURRENT_BINARY_DIR}
         ${FFMPEG_INCLUDE_DIRS}
 )
 
@@ -167,10 +160,16 @@ target_link_libraries(runaplayer PRIVATE
     Qt6::Core
     Qt6::Core5Compat
     Qt6::Gui
+    Qt6::Network
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::ShaderTools
+
+    # Taskbar progress and thumbnail buttons, single-instance window raising.
+    ole32
+    shell32
+    uuid
 
     KF6::ColorScheme
     KF6::ConfigCore
@@ -197,12 +196,4 @@ target_link_libraries(runaplayer PRIVATE
     Runaplayer::Utilities
     Runaplayer::YouTube
 )
-
-if (CMAKE_SYSTEM_NAME IN_LIST DBUS_PLATFORMS)
-    add_subdirectory(mpris)
-    target_link_libraries(runaplayer
-        PRIVATE
-            Runaplayer::Mpris
-    )
-endif()
 install(TARGETS runaplayer ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

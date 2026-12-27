@@ -6,6 +6,7 @@
 
 #include "vlcengine.h"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QMetaObject>
 #include <QProcess>
@@ -13,6 +14,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
 #include <cstring>
 
 #include "logging/_general.h"
@@ -103,18 +106,36 @@ YouTubeResolution resolveYouTubeUrl(const QUrl &url)
 VlcEngine::VlcEngine(QObject *parent)
     : QObject(parent)
 {
-    const char *args[] = {
-        "--no-video-title-show",
-        "--no-osd",
-        "--no-snapshot-preview",
+    // RUNA_VLC_VERBOSE=1 forwards libvlc's own debug log (including which
+    // hardware decoder was picked) to the application log. Handy when
+    // checking whether a GPU actually provides hardware decoding.
+    const bool verbose = !qEnvironmentVariableIsEmpty("RUNA_VLC_VERBOSE");
+
+    QList<QByteArray> optionStorage;
+    const auto addOption = [&optionStorage](const char *option) {
+        optionStorage.append(QByteArray(option));
     };
+    addOption("--no-video-title-show");
+    addOption("--no-osd");
+    addOption("--no-snapshot-preview");
+    if (verbose) {
+        addOption("--verbose=2");
+    }
+    QList<const char *> args;
+    for (const QByteArray &option : std::as_const(optionStorage)) {
+        args.append(option.constData());
+    }
+
     qCDebug(RunaplayerGeneral) << "Initializing libvlc" << libvlc_get_version();
-    m_instance = libvlc_new(int(std::size(args)), args);
+    m_instance = libvlc_new(int(args.size()), args.constData());
     if (!m_instance) {
         QMetaObject::invokeMethod(this, [this]() {
             Q_EMIT errorOccurred(QStringLiteral("Could not initialize libvlc"));
         }, Qt::QueuedConnection);
         return;
+    }
+    if (verbose) {
+        libvlc_log_set(m_instance, &VlcEngine::onVlcLog, this);
     }
 
     m_player = libvlc_media_player_new(m_instance);
@@ -165,6 +186,22 @@ VlcEngine::~VlcEngine()
     }
 }
 
+void VlcEngine::onVlcLog(void *data, int level, const libvlc_log_t *context, const char *format, va_list args)
+{
+    Q_UNUSED(data)
+    Q_UNUSED(context)
+    Q_UNUSED(level)
+    char line[2048];
+    vsnprintf(line, sizeof(line), format, args);
+    qsizetype length = qsizetype(qstrlen(line));
+    while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
+        line[--length] = '\0';
+    }
+    if (length > 0) {
+        qCDebug(RunaplayerGeneral).noquote() << "libvlc:" << line;
+    }
+}
+
 void VlcEngine::setPreferredLanguages(const QString &audio, const QString &sub)
 {
     m_audioLanguage = audio;
@@ -191,8 +228,12 @@ bool VlcEngine::load(const QUrl &url, double startSeconds, const QString &hardwa
 
     libvlc_media_player_stop(m_player);
 
+    // On Windows libvlc rejects forward-slash paths ("C:/...") with a null
+    // media, and it expects UTF-8 for local paths. Always hand it a native
+    // path with backslashes.
+    const QString localPath = playbackUrl.isLocalFile() ? QDir::toNativeSeparators(playbackUrl.toLocalFile()) : QString();
     libvlc_media_t *media = playbackUrl.isLocalFile()
-        ? libvlc_media_new_path(m_instance, QFile::encodeName(playbackUrl.toLocalFile()).constData())
+        ? libvlc_media_new_path(m_instance, localPath.toUtf8().constData())
         : libvlc_media_new_location(m_instance, playbackUrl.toEncoded().constData());
     if (!media) {
         Q_EMIT errorOccurred(tr("Could not open %1").arg(url.toString()));
@@ -206,16 +247,17 @@ bool VlcEngine::load(const QUrl &url, double startSeconds, const QString &hardwa
     if (isYouTube) {
         libvlc_media_add_option_flag(media, ":http-referrer=https://www.youtube.com/", libvlc_media_option_trusted);
         libvlc_media_add_option_flag(media,
-                                     ":http-user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                                     ":http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                                      libvlc_media_option_trusted);
     }
+    // Map the settings value to a VLC avcodec-hw mode. "any" lets VLC pick the
+    // best available Windows decoder (D3D11VA, then DXVA2), which is what the
+    // "Automatic" option in Settings means.
     QString hwMode = hardwareDecoding;
     if (hwMode.isEmpty() || hwMode == u"auto"_s || hwMode == u"auto-safe"_s) {
         hwMode = u"any"_s;
     } else if (hwMode == u"disabled"_s || hwMode == u"no"_s) {
         hwMode = u"none"_s;
-    } else if (hwMode == u"vdpau"_s) {
-        hwMode = u"vdpau_avcodec"_s;
     }
     libvlc_media_add_option_flag(media,
                                  QStringLiteral(":avcodec-hw=%1").arg(hwMode).toUtf8().constData(),
@@ -497,7 +539,7 @@ void VlcEngine::addSubtitleFile(const QUrl &url)
     if (!m_player) {
         return;
     }
-    const QByteArray uri = url.isLocalFile() ? QFile::encodeName(url.toLocalFile()) : url.toEncoded();
+    const QByteArray uri = url.isLocalFile() ? QDir::toNativeSeparators(url.toLocalFile()).toUtf8() : url.toEncoded();
     libvlc_media_player_add_slave(m_player, libvlc_media_slave_type_subtitle, uri.constData(), true);
 }
 
@@ -506,7 +548,8 @@ bool VlcEngine::takeSnapshot(const QString &filePath)
     if (!m_player) {
         return false;
     }
-    return libvlc_video_take_snapshot(m_player, 0, QFile::encodeName(filePath).constData(), 0, 0) == 0;
+    const QByteArray nativePath = QDir::toNativeSeparators(filePath).toUtf8();
+    return libvlc_video_take_snapshot(m_player, 0, nativePath.constData(), 0, 0) == 0;
 }
 
 void VlcEngine::frameStep()

@@ -42,7 +42,7 @@
       <default>false</default>
     </entry>
     <entry name="UseSingleInstance" type="bool">
-      <default>false</default>
+      <default>true</default>
     </entry>
     <entry name="AppendVideoToSingleInstance" type="bool">
       <default>false</default>
@@ -57,7 +57,7 @@
       <default>EveryMouseMovement</default>
     </entry>
     <entry name="ShowTaskbarProgress" type="bool">
-      <default>false</default>
+      <default>true</default>
     </entry>
     <entry name="ShowExplanatoryToolTips" type="bool">
       <default>true</default>

@@ -9,10 +9,8 @@
 
 #include <QObject>
 
-#include "config-runaplayer.h"
-
-class OrgFreedesktopScreenSaverInterface;
-
+// Keeps the display awake while a video is playing (Windows
+// SetThreadExecutionState).
 class LockManager : public QObject
 {
     Q_OBJECT
@@ -24,12 +22,6 @@ public:
 public Q_SLOTS:
     void setInhibitionOn();
     void setInhibitionOff();
-
-private:
-#if HAVE_DBUS
-    OrgFreedesktopScreenSaverInterface *m_iface{nullptr};
-    int m_cookie{-1};
-#endif
 };
 
 #endif // LOCKMANAGER_H

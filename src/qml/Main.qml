@@ -104,6 +104,10 @@ ApplicationWindow {
         if (GeneralSettings.fullscreenOnStartUp && hasFileToOpen) {
             toggleFullScreen()
         }
+
+        // Discord Rich Presence follows the player; the settings live in
+        // Settings > Discord.
+        DiscordPresence.player = mpv
     }
 
     onVisibilityChanged: function(visibility) {
@@ -198,21 +202,6 @@ ApplicationWindow {
             id: osd
 
             maxWidth: mpv.width
-        }
-    }
-
-    MprisItem {
-        playerItem: mpv
-        window: appWindow
-        activePlaylist: playlist.manager.activePlaylist
-
-        onRaise: { RunaplayerApp.raiseWindow() }
-        onOpenUri: function(uri) {
-            appWindow.openFile(uri, RecentFilesModel.OpenedFrom.ExternalApp)
-        }
-        Component.onCompleted: {
-            console.log("MprisItem QML Component.onCompleted")
-            console.log("playerItem:", playerItem)
         }
     }
 

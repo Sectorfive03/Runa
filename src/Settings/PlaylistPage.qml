@@ -132,7 +132,7 @@ SettingsBasePage {
                     PlaylistSettings.playbackBehavior = model.get(index).value
                     PlaylistSettings.save()
                 }
-                // When changed from mpris or toolbar, sync the GUI:
+                // When changed from the toolbar, sync the GUI:
                 Connections {
                     target: PlaylistSettings
                     function onPlaybackBehaviorChanged() {

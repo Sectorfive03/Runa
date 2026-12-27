@@ -24,6 +24,23 @@ qt_add_qml_module(settings
         DebugPage.qml
         SettingsWindow.qml
         OsdPage.qml
+        DiscordPage.qml
+)
+
+# -----------------------------------
+# DiscordSettings
+# -----------------------------------
+kconfig_target_kcfg_file(settings
+    FILE discordsettings.kcfg
+    CLASS_NAME DiscordSettings
+
+    MUTATORS
+    SINGLETON
+    GENERATE_MOC
+    DEFAULT_VALUE_GETTERS
+    GENERATE_PROPERTIES
+    PARENT_IN_CONSTRUCTOR
+    QML_REGISTRATION
 )
 
 # -----------------------------------

@@ -103,7 +103,9 @@ if [[ -n "${SW_OPENGL_DLL:-}" ]]; then
     cp "$SW_OPENGL_DLL" "$DIST/opengl32sw.dll"
 else
     sw_wheel="${TMPDIR:-/tmp}/runa-opengl32sw.whl"
-    curl -fL --retry 3 -o "$sw_wheel" "$SW_OPENGL_URL"
+    # Resume interrupted downloads: the wheel is ~80 MB and a dropped
+    # connection should not restart it from zero.
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -C - -o "$sw_wheel" "$SW_OPENGL_URL"
     unzip -o -j "$sw_wheel" "PySide6/opengl32sw.dll" -d "$DIST" > /dev/null
     rm -f "$sw_wheel"
 fi
@@ -119,7 +121,7 @@ YTDLP_URL="${YTDLP_URL:-https://github.com/yt-dlp/yt-dlp/releases/latest/downloa
 if [[ -n "${YTDLP_EXE:-}" ]]; then
     cp "$YTDLP_EXE" "$DIST/yt-dlp.exe"
 else
-    curl -fL --retry 3 -o "$DIST/yt-dlp.exe" "$YTDLP_URL"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$DIST/yt-dlp.exe" "$YTDLP_URL"
 fi
 if [[ "$(stat -c %s "$DIST/yt-dlp.exe")" -lt 1000000 ]]; then
     echo "error: bundled yt-dlp.exe looks invalid" >&2
