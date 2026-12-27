@@ -89,6 +89,32 @@ Download `Runa-1.0.0-windows-x64.zip` from the [releases page](https://github.co
 The archive is self-contained: Qt, KDE Frameworks, libvlc, its plugins and
 yt-dlp are all included. Windows 10 or newer, 64-bit, is required.
 
+## Install on Windows
+
+Runa installs per user, so no administrator rights are needed. After building
+and bundling (or unpacking the release zip as `dist`), run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\install.ps1
+```
+
+The installer copies Runa to `%LOCALAPPDATA%\Programs\Runa`, adds Start Menu
+and Desktop shortcuts, registers media files so Runa appears under *Open with*
+and *Settings > Apps > Default apps*, and creates an entry in
+*Settings > Apps* for uninstalling. Type `runa` in the Run dialog (Win+R) or
+open a media file with Runa to start it. Running the script again upgrades the
+installation in place.
+
+Useful options:
+
+- `-Dist <folder>` – install from a different bundle folder.
+- `-InstallDir <folder>` – choose a different destination.
+- `-NoDesktopShortcut` – skip the Desktop shortcut.
+
+To uninstall, use *Settings > Apps > Installed apps > Runa > Uninstall*, or run
+`powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\Runa\uninstall.ps1"`.
+Your personal settings in `%LOCALAPPDATA%\runaplayer` are kept.
+
 ## Build from source
 
 Runa targets Windows only. The supported toolchain is MSYS2 UCRT64.
